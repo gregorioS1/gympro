@@ -12,4 +12,7 @@ public interface ClassTypeRepository extends JpaRepository<ClassType, Long> {
 
     /** Έλεγχος ότι δεν υπάρχει ήδη είδος μαθήματος με το ίδιο όνομα. */
     boolean existsByName(String name);
+
+    /** Για την ενημέρωση: υπάρχει ΑΛΛΟ είδος (με διαφορετικό id) με αυτό το όνομα; */
+    boolean existsByNameAndIdNot(String name, Long id);
 }

@@ -25,6 +25,13 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, Long
     List<ClassSession> findAllByTrainerIdOrderByStartTimeAsc(Long trainerId);
 
     /**
+     * Αν υπάρχει έστω και ένα μάθημα στο πρόγραμμα με αυτό το είδος.
+     * Χρησιμοποιείται πριν τη διαγραφή ενός είδους μαθήματος.
+     * SQL: SELECT COUNT(*) > 0 FROM class_sessions WHERE class_type_id = ?
+     */
+    boolean existsByClassTypeId(Long classTypeId);
+
+    /**
      * Κανόνας: ένας trainer δεν μπορεί να έχει μαθήματα που επικαλύπτονται χρονικά.
      * Χρησιμοποιούμε < και > (όχι <= και >=), ώστε ένα μάθημα που τελειώνει στις 19:00
      * και ένα που ξεκινά στις 19:00 να μη θεωρούνται σύγκρουση.

@@ -1,7 +1,8 @@
 package gr.aueb.cf.gympro.mapper;
 
-import gr.aueb.cf.gympro.dto.UserInsertDTO;
-import gr.aueb.cf.gympro.dto.UserReadOnlyDTO;
+import gr.aueb.cf.gympro.dto.*;
+import gr.aueb.cf.gympro.model.ClassType;
+import gr.aueb.cf.gympro.model.MembershipPlan;
 import gr.aueb.cf.gympro.model.User;
 import org.springframework.stereotype.Component;
 
@@ -11,6 +12,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class Mapper {
+
+    // ===================== User =====================
 
     /**
      * Από τα δεδομένα εγγραφής σε entity User.
@@ -36,6 +39,51 @@ public class Mapper {
                 user.getLastName(),
                 user.getRole(),
                 user.getCreatedAt()
+        );
+    }
+
+    // ===================== MembershipPlan =====================
+
+    /** Από τα δεδομένα του admin σε νέο entity MembershipPlan (ενεργό από προεπιλογή). */
+    public MembershipPlan mapToMembershipPlanEntity(MembershipPlanInsertDTO dto) {
+        return MembershipPlan.builder()
+                .name(dto.name())
+                .description(dto.description())
+                .durationDays(dto.durationDays())
+                .price(dto.price())
+                .build();
+    }
+
+    /** Από entity MembershipPlan στα στοιχεία που επιστρέφει το API. */
+    public MembershipPlanReadOnlyDTO mapToMembershipPlanReadOnlyDTO(MembershipPlan plan) {
+        return new MembershipPlanReadOnlyDTO(
+                plan.getId(),
+                plan.getName(),
+                plan.getDescription(),
+                plan.getDurationDays(),
+                plan.getPrice(),
+                plan.getActive()
+        );
+    }
+
+    // ===================== ClassType =====================
+
+    /** Από τα δεδομένα του admin σε νέο entity ClassType. */
+    public ClassType mapToClassTypeEntity(ClassTypeInsertDTO dto) {
+        return ClassType.builder()
+                .name(dto.name())
+                .description(dto.description())
+                .durationMinutes(dto.durationMinutes())
+                .build();
+    }
+
+    /** Από entity ClassType στα στοιχεία που επιστρέφει το API. */
+    public ClassTypeReadOnlyDTO mapToClassTypeReadOnlyDTO(ClassType classType) {
+        return new ClassTypeReadOnlyDTO(
+                classType.getId(),
+                classType.getName(),
+                classType.getDescription(),
+                classType.getDurationMinutes()
         );
     }
 }
