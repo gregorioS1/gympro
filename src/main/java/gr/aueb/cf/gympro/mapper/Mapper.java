@@ -133,4 +133,29 @@ public class Mapper {
                 session.getCapacity() - (int) bookedCount
         );
     }
+
+    // ===================== Booking =====================
+
+    /**
+     * Από entity Booking στα στοιχεία που επιστρέφει το API.
+     * Διαβάζει στοιχεία από δύο επίπεδα σχέσεων: κράτηση → μάθημα → είδος / trainer (σαν δύο JOIN).
+     */
+    public BookingReadOnlyDTO mapToBookingReadOnlyDTO(Booking booking) {
+        User member = booking.getMember();
+        ClassSession session = booking.getSession();
+        User trainer = session.getTrainer();
+
+        return new BookingReadOnlyDTO(
+                booking.getId(),
+                member.getId(),
+                member.getFirstName() + " " + member.getLastName(),
+                session.getId(),
+                session.getClassType().getName(),
+                trainer.getFirstName() + " " + trainer.getLastName(),
+                session.getStartTime(),
+                session.getRoom(),
+                booking.getStatus(),
+                booking.getCreatedAt()
+        );
+    }
 }
