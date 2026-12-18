@@ -1,15 +1,13 @@
 package gr.aueb.cf.gympro.mapper;
 
 import gr.aueb.cf.gympro.dto.*;
-import gr.aueb.cf.gympro.model.ClassType;
-import gr.aueb.cf.gympro.model.Membership;
-import gr.aueb.cf.gympro.model.MembershipPlan;
-import gr.aueb.cf.gympro.model.User;
+import gr.aueb.cf.gympro.model.*;
 import org.springframework.stereotype.Component;
 
 /**
  * Μετατροπές ανάμεσα σε entities και DTOs.
  * Συγκεντρώνονται σε ένα σημείο, ώστε να μην επαναλαμβάνονται στα Services.
+ * Ο Mapper ΔΕΝ ρωτάει τη βάση· ό,τι χρειάζεται από αυτήν του το δίνει το Service.
  */
 @Component
 public class Mapper {
@@ -108,6 +106,31 @@ public class Mapper {
                 membership.getStartDate(),
                 membership.getEndDate(),
                 membership.getStatus()
+        );
+    }
+
+    // ===================== ClassSession =====================
+
+    /**
+     * Από entity ClassSession στα στοιχεία που επιστρέφει το API.
+     *
+     * @param bookedCount πόσες ενεργές κρατήσεις έχει το μάθημα (το μετράει το Service)
+     */
+    public ClassSessionReadOnlyDTO mapToClassSessionReadOnlyDTO(ClassSession session, long bookedCount) {
+        ClassType classType = session.getClassType();
+        User trainer = session.getTrainer();
+
+        return new ClassSessionReadOnlyDTO(
+                session.getId(),
+                classType.getId(),
+                classType.getName(),
+                trainer.getId(),
+                trainer.getFirstName() + " " + trainer.getLastName(),
+                session.getStartTime(),
+                session.getEndTime(),
+                session.getRoom(),
+                session.getCapacity(),
+                session.getCapacity() - (int) bookedCount
         );
     }
 }
