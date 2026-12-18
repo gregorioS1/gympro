@@ -2,6 +2,7 @@ package gr.aueb.cf.gympro.mapper;
 
 import gr.aueb.cf.gympro.dto.*;
 import gr.aueb.cf.gympro.model.ClassType;
+import gr.aueb.cf.gympro.model.Membership;
 import gr.aueb.cf.gympro.model.MembershipPlan;
 import gr.aueb.cf.gympro.model.User;
 import org.springframework.stereotype.Component;
@@ -84,6 +85,29 @@ public class Mapper {
                 classType.getName(),
                 classType.getDescription(),
                 classType.getDurationMinutes()
+        );
+    }
+
+    // ===================== Membership =====================
+
+    /**
+     * Από entity Membership στα στοιχεία που επιστρέφει το API.
+     * Διαβάζει και στοιχεία από τα συνδεδεμένα entities (μέλος, πακέτο) — το Hibernate
+     * τα φέρνει από τη βάση εκείνη τη στιγμή (σαν JOIN), επειδή οι σχέσεις είναι LAZY.
+     */
+    public MembershipReadOnlyDTO mapToMembershipReadOnlyDTO(Membership membership) {
+        User member = membership.getMember();
+        MembershipPlan plan = membership.getPlan();
+
+        return new MembershipReadOnlyDTO(
+                membership.getId(),
+                member.getId(),
+                member.getFirstName() + " " + member.getLastName(),
+                plan.getId(),
+                plan.getName(),
+                membership.getStartDate(),
+                membership.getEndDate(),
+                membership.getStatus()
         );
     }
 }
