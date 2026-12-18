@@ -1,0 +1,1366 @@
+{
+  "info": {
+    "name": "GymPro API - Integration Tests",
+    "description": "Integration tests για το GymPro REST API.\n\nΠροϋποθέσεις: η εφαρμογή τρέχει στο http://localhost:8080 και υπάρχει χρήστης ADMIN (μεταβλητές adminUsername / adminPassword).\n\nΤρέξτε ολόκληρη τη Collection με τον Collection Runner, με τη σειρά. Κάθε εκτέλεση δημιουργεί δικά της δεδομένα (με μοναδικό runId), οπότε μπορεί να τρέξει όσες φορές θέλουμε.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "01 Login ως admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Μοναδικό αναγνωριστικό για αυτή την εκτέλεση, ώστε τα ονόματα να μη συγκρούονται",
+                  "// με δεδομένα προηγούμενων εκτελέσεων (username, όνομα πακέτου κ.λπ.)",
+                  "pm.collectionVariables.set(\"runId\", Date.now().toString().slice(-8));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 (OK)\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Επιστρέφει token και ρόλο ADMIN\", () => {",
+                  "    pm.expect(body.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(body.role).to.eql(\"ADMIN\");",
+                  "});",
+                  "// Αποθηκεύουμε το token για τα επόμενα αιτήματα (τέλος το copy-paste!)",
+                  "pm.collectionVariables.set(\"adminToken\", body.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Login με λάθος κωδικό → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"lathos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401 (Unauthorized)\", () => pm.response.to.have.status(401));",
+                  "",
+                  "pm.test(\"Κωδικός InvalidCredentials\", () => pm.expect(pm.response.json().code).to.eql(\"InvalidCredentials\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Εγγραφή νέου μέλους",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"member_{{runId}}\",\n  \"email\": \"member_{{runId}}@gympro.gr\",\n  \"password\": \"Member1234\",\n  \"firstName\": \"Postman\",\n  \"lastName\": \"Μέλος\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 (Created)\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ο νέος χρήστης έχει ρόλο MEMBER\", () => pm.expect(body.role).to.eql(\"MEMBER\"));",
+                  "pm.test(\"Υπάρχει header Location\", () => pm.response.to.have.header(\"Location\"));",
+                  "pm.collectionVariables.set(\"memberId\", body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Εγγραφή με ίδιο username → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"member_{{runId}}\",\n  \"email\": \"other_{{runId}}@gympro.gr\",\n  \"password\": \"Member1234\",\n  \"firstName\": \"Postman\",\n  \"lastName\": \"Διπλό\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409 (Conflict)\", () => pm.response.to.have.status(409));",
+                  "",
+                  "pm.test(\"Κωδικός UserAlreadyExists\", () => pm.expect(pm.response.json().code).to.eql(\"UserAlreadyExists\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Εγγραφή με άκυρα δεδομένα → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"ab\",\n  \"email\": \"oxi-email\",\n  \"password\": \"123\",\n  \"firstName\": \"\",\n  \"lastName\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400 (Bad Request)\", () => pm.response.to.have.status(400));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Κωδικός ValidationError με μήνυμα ανά πεδίο\", () => {",
+                  "    pm.expect(body.code).to.eql(\"ValidationError\");",
+                  "    pm.expect(body.errors).to.have.property(\"username\");",
+                  "    pm.expect(body.errors).to.have.property(\"email\");",
+                  "    pm.expect(body.errors).to.have.property(\"password\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Login ως νέο μέλος",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"member_{{runId}}\",\n  \"password\": \"Member1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 (OK)\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ρόλος MEMBER\", () => pm.expect(body.role).to.eql(\"MEMBER\"));",
+                  "pm.collectionVariables.set(\"memberToken\", body.token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Security (401 / 403)",
+      "item": [
+        {
+          "name": "07 Δημόσια λίστα πακέτων χωρίς token → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "plans"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 (OK)\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Επιστρέφει λίστα\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Νέο πακέτο χωρίς token → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "plans"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Χωρίς token {{runId}}\",\n  \"durationDays\": 30,\n  \"price\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401 (Unauthorized)\", () => pm.response.to.have.status(401));",
+                  "",
+                  "pm.test(\"Κωδικός Unauthorized\", () => pm.expect(pm.response.json().code).to.eql(\"Unauthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 Νέο πακέτο ως MEMBER → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "plans"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ως μέλος {{runId}}\",\n  \"durationDays\": 30,\n  \"price\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403 (Forbidden)\", () => pm.response.to.have.status(403));",
+                  "",
+                  "pm.test(\"Κωδικός Forbidden\", () => pm.expect(pm.response.json().code).to.eql(\"Forbidden\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Admin: πακέτα, είδη, trainer, μαθήματα",
+      "item": [
+        {
+          "name": "10 Νέο πακέτο ως ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "plans"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman {{runId}}\",\n  \"description\": \"Πακέτο δοκιμών Postman\",\n  \"durationDays\": 30,\n  \"price\": 39.90\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 (Created)\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Το πακέτο είναι ενεργό\", () => pm.expect(body.active).to.eql(true));",
+                  "pm.collectionVariables.set(\"planId\", body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 Νέο είδος μαθήματος ως ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/class-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "class-types"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Boxing {{runId}}\",\n  \"description\": \"Είδος δοκιμών Postman\",\n  \"durationMinutes\": 45\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 (Created)\", () => pm.response.to.have.status(201));",
+                  "",
+                  "pm.collectionVariables.set(\"classTypeId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 Νέος trainer ως ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/trainers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "trainers"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"trainer_{{runId}}\",\n  \"email\": \"trainer_{{runId}}@gympro.gr\",\n  \"password\": \"Trainer1234\",\n  \"firstName\": \"Postman\",\n  \"lastName\": \"Trainer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 (Created)\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ρόλος TRAINER\", () => pm.expect(body.role).to.eql(\"TRAINER\"));",
+                  "pm.collectionVariables.set(\"trainerId\", body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 Νέο μάθημα (1 θέση) ως ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classTypeId\": {{classTypeId}},\n  \"trainerId\": {{trainerId}},\n  \"startTime\": \"{{sessionStart}}\",\n  \"capacity\": 1,\n  \"room\": \"Αίθουσα Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Το μάθημα ορίζεται σε 20 μέρες από σήμερα, στις 10:00 (τοπική ώρα).",
+                  "// Το backend δέχεται LocalDateTime σε μορφή \"YYYY-MM-DDTHH:mm:ss\".",
+                  "const pad = n => String(n).padStart(2, \"0\");",
+                  "const d = new Date();",
+                  "d.setDate(d.getDate() + 20);",
+                  "const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;",
+                  "pm.collectionVariables.set(\"sessionStart\", `${day}T10:00:00`);",
+                  "pm.collectionVariables.set(\"expectedSessionEnd\", `${day}T10:45:00`);   // + 45 λεπτά"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 (Created)\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"endTime = startTime + διάρκεια είδους (45')\", () =>",
+                  "    pm.expect(body.endTime).to.eql(pm.collectionVariables.get(\"expectedSessionEnd\")));",
+                  "pm.test(\"Όλες οι θέσεις ελεύθερες\", () => pm.expect(body.availableSpots).to.eql(1));",
+                  "pm.collectionVariables.set(\"sessionId\", body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 Μάθημα που επικαλύπτεται για τον ίδιο trainer → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classTypeId\": {{classTypeId}},\n  \"trainerId\": {{trainerId}},\n  \"startTime\": \"{{sessionStart}}\",\n  \"capacity\": 5,\n  \"room\": \"Άλλη αίθουσα\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409 (Conflict)\", () => pm.response.to.have.status(409));",
+                  "",
+                  "pm.test(\"Κανόνας 5: κωδικός ClassSessionRuleViolation\", () =>",
+                  "    pm.expect(pm.response.json().code).to.eql(\"ClassSessionRuleViolation\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Συνδρομές και κρατήσεις",
+      "item": [
+        {
+          "name": "15 Κράτηση χωρίς συνδρομή → 409 (κανόνας 6)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": {{sessionId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409 (Conflict)\", () => pm.response.to.have.status(409));",
+                  "",
+                  "pm.test(\"Μήνυμα για συνδρομή\", () => pm.expect(pm.response.json().message).to.include(\"συνδρομή\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 Νέα συνδρομή για το μέλος ως ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/memberships",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "memberships"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{memberId}},\n  \"planId\": {{planId}},\n  \"startDate\": \"{{today}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pad = n => String(n).padStart(2, \"0\");",
+                  "const d = new Date();",
+                  "pm.collectionVariables.set(\"today\", `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);",
+                  "const end = new Date();",
+                  "end.setDate(end.getDate() + 29);                                   // κανόνας 8: +30 μέρες - 1",
+                  "pm.collectionVariables.set(\"expectedMembershipEnd\",",
+                  "    `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 (Created)\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Κανόνας 8: endDate = startDate + 30 - 1\", () =>",
+                  "    pm.expect(body.endDate).to.eql(pm.collectionVariables.get(\"expectedMembershipEnd\")));",
+                  "pm.test(\"Status ACTIVE\", () => pm.expect(body.status).to.eql(\"ACTIVE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 Δεύτερη συνδρομή που επικαλύπτεται → 409 (κανόνας 7)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/memberships",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "memberships"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{memberId}},\n  \"planId\": {{planId}},\n  \"startDate\": \"{{today}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409 (Conflict)\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18 Κράτηση θέσης ως μέλος",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": {{sessionId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 (Created)\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Το μέλος προκύπτει από το token\", () =>",
+                  "    pm.expect(String(body.memberId)).to.eql(String(pm.collectionVariables.get(\"memberId\"))));",
+                  "pm.test(\"Status BOOKED\", () => pm.expect(body.status).to.eql(\"BOOKED\"));",
+                  "pm.collectionVariables.set(\"bookingId\", body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19 Ίδια κράτηση ξανά → 409 (κανόνας 3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": {{sessionId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409 (Conflict)\", () => pm.response.to.have.status(409));",
+                  "",
+                  "pm.test(\"Κωδικός BookingAlreadyExists\", () => pm.expect(pm.response.json().code).to.eql(\"BookingAlreadyExists\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20 Το μάθημα είναι πλέον γεμάτο (0 θέσεις)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 (OK)\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"availableSpots = 0\", () => pm.expect(pm.response.json().availableSpots).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21 Οι κρατήσεις μου (/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 (OK)\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const ids = pm.response.json().map(b => String(b.id));",
+                  "pm.test(\"Περιέχει την κράτηση που μόλις έγινε\", () =>",
+                  "    pm.expect(ids).to.include(String(pm.collectionVariables.get(\"bookingId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22 Κρατήσεις άλλου μέλους → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/member/{{adminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "member",
+                "{{adminId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Ένα id που σίγουρα ΔΕΝ είναι του μέλους μας: το id του trainer",
+                  "pm.collectionVariables.set(\"adminId\", pm.collectionVariables.get(\"trainerId\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403 (Forbidden)\", () => pm.response.to.have.status(403));",
+                  "",
+                  "pm.test(\"Κωδικός AccessNotAuthorized\", () => pm.expect(pm.response.json().code).to.eql(\"AccessNotAuthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23 Σημείωση παρουσίας ως MEMBER → 403",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/attend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{bookingId}}",
+                "attend"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403 (Forbidden)\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 Ακύρωση κράτησης",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{bookingId}}",
+                "cancel"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 (OK)\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Status CANCELLED\", () => pm.expect(pm.response.json().status).to.eql(\"CANCELLED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25 Ακύρωση ξανά → 409",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{bookingId}}",
+                "cancel"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409 (Conflict)\", () => pm.response.to.have.status(409));",
+                  "",
+                  "pm.test(\"Μήνυμα «δεν είναι ενεργή»\", () => pm.expect(pm.response.json().message).to.include(\"δεν είναι ενεργή\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 Η θέση ελευθερώθηκε",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 (OK)\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"availableSpots = 1\", () => pm.expect(pm.response.json().availableSpots).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "adminUsername",
+      "value": "admin"
+    },
+    {
+      "key": "adminPassword",
+      "value": "Admin1234"
+    }
+  ]
+}
