@@ -1,0 +1,7 @@
+# Βιβλιοθήκες (τις ξαναφέρνει το "npm install")
+node_modules/
+# Το αποτέλεσμα του "npm run build"
+dist/
+# Τοπικές ρυθμίσεις
+.env.local
+*.log
