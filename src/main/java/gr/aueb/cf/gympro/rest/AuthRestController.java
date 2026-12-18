@@ -1,7 +1,10 @@
 package gr.aueb.cf.gympro.rest;
 
+import gr.aueb.cf.gympro.dto.LoginRequestDTO;
+import gr.aueb.cf.gympro.dto.LoginResponseDTO;
 import gr.aueb.cf.gympro.dto.UserInsertDTO;
 import gr.aueb.cf.gympro.dto.UserReadOnlyDTO;
+import gr.aueb.cf.gympro.service.IAuthenticationService;
 import gr.aueb.cf.gympro.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,7 +20,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 
 /**
- * Δημόσια endpoints για εγγραφή (και αργότερα σύνδεση) χρηστών.
+ * Δημόσια endpoints για εγγραφή και σύνδεση χρηστών (δεν απαιτούν token).
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -26,6 +29,7 @@ import java.net.URI;
 public class AuthRestController {
 
     private final IUserService userService;
+    private final IAuthenticationService authenticationService;
 
     /**
      * Εγγραφή νέου μέλους.
@@ -43,5 +47,15 @@ public class AuthRestController {
                 .toUri();
 
         return ResponseEntity.created(location).body(createdUser);
+    }
+
+    /**
+     * Σύνδεση χρήστη. Επιστρέφει HTTP 200 με το JWT,
+     * ή 401 αν το username ή ο κωδικός είναι λάθος.
+     */
+    @Operation(summary = "Σύνδεση χρήστη (επιστρέφει JWT)")
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponseDTO> login(@Valid @RequestBody LoginRequestDTO dto) {
+        return ResponseEntity.ok(authenticationService.login(dto));
     }
 }

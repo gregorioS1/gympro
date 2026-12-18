@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -76,6 +77,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDTO> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return buildResponse(HttpStatus.BAD_REQUEST, "InvalidParameter",
                 "Μη έγκυρη τιμή για την παράμετρο '" + e.getName() + "'");
+    }
+
+    /**
+     * 401 Unauthorized: λάθος username ή κωδικός στο login.
+     * Σκόπιμα ΔΕΝ λέμε ποιο από τα δύο είναι λάθος, ώστε κάποιος κακόβουλος
+     * να μη μπορεί να «ψαρέψει» ποια usernames υπάρχουν.
+     */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponseDTO> handleAuthentication(AuthenticationException e) {
+        return buildResponse(HttpStatus.UNAUTHORIZED, "InvalidCredentials", "Λάθος username ή κωδικός");
     }
 
     /** 404 Not Found: η διεύθυνση (URL) δεν υπάρχει. */
