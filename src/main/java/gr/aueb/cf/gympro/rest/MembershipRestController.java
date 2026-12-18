@@ -2,12 +2,16 @@ package gr.aueb.cf.gympro.rest;
 
 import gr.aueb.cf.gympro.dto.MembershipInsertDTO;
 import gr.aueb.cf.gympro.dto.MembershipReadOnlyDTO;
+import gr.aueb.cf.gympro.model.User;
+import gr.aueb.cf.gympro.security.OwnershipGuard;
 import gr.aueb.cf.gympro.service.IMembershipService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -16,8 +20,8 @@ import java.util.List;
 
 /**
  * Endpoints για τις συνδρομές μελών.
- * Τη δημιουργία και την ακύρωση θα τις κάνει μόνο ο admin· το μέλος θα βλέπει μόνο τις δικές του
- * (θα ρυθμιστεί με το Spring Security).
+ * Δημιουργία και ακύρωση: μόνο ADMIN (ρυθμίζεται στο SecurityConfig).
+ * Προβολή: το ίδιο το μέλος για τις δικές του, ή το προσωπικό για όλες.
  */
 @RestController
 @RequestMapping("/api/memberships")
@@ -41,15 +45,32 @@ public class MembershipRestController {
         return ResponseEntity.created(location).body(created);
     }
 
-    @Operation(summary = "Εύρεση συνδρομής με id")
-    @GetMapping("/{id}")
-    public ResponseEntity<MembershipReadOnlyDTO> getMembershipById(@PathVariable Long id) {
-        return ResponseEntity.ok(membershipService.getMembershipById(id));
+    @Operation(summary = "Οι δικές μου συνδρομές")
+    @GetMapping("/me")
+    public ResponseEntity<List<MembershipReadOnlyDTO>> getMyMemberships(
+            @Parameter(hidden = true) @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(membershipService.getMembershipsByMember(currentUser.getId()));
     }
 
-    @Operation(summary = "Ιστορικό συνδρομών ενός μέλους")
+    @Operation(summary = "Εύρεση συνδρομής με id (το ίδιο το μέλος ή προσωπικό)")
+    @GetMapping("/{id}")
+    public ResponseEntity<MembershipReadOnlyDTO> getMembershipById(
+            @Parameter(hidden = true) @AuthenticationPrincipal User currentUser,
+            @PathVariable Long id) {
+
+        MembershipReadOnlyDTO membership = membershipService.getMembershipById(id);
+        // Ελέγχουμε ΜΕΤΑ τη φόρτωση, γιατί μόνο τότε ξέρουμε σε ποιο μέλος ανήκει
+        OwnershipGuard.checkSelfOrStaff(currentUser, membership.memberId());
+        return ResponseEntity.ok(membership);
+    }
+
+    @Operation(summary = "Ιστορικό συνδρομών μέλους (το ίδιο το μέλος ή προσωπικό)")
     @GetMapping("/member/{memberId}")
-    public ResponseEntity<List<MembershipReadOnlyDTO>> getMembershipsByMember(@PathVariable Long memberId) {
+    public ResponseEntity<List<MembershipReadOnlyDTO>> getMembershipsByMember(
+            @Parameter(hidden = true) @AuthenticationPrincipal User currentUser,
+            @PathVariable Long memberId) {
+
+        OwnershipGuard.checkSelfOrStaff(currentUser, memberId);
         return ResponseEntity.ok(membershipService.getMembershipsByMember(memberId));
     }
 

@@ -10,11 +10,19 @@ import java.util.List;
  */
 public interface IBookingService {
 
-    /** Κράτηση θέσης σε μάθημα, με έλεγχο όλων των κανόνων. */
-    BookingReadOnlyDTO bookSession(BookingInsertDTO dto);
+    /**
+     * Κράτηση θέσης σε μάθημα, με έλεγχο όλων των κανόνων.
+     *
+     * @param memberId το id του συνδεδεμένου μέλους (από το token)
+     */
+    BookingReadOnlyDTO bookSession(Long memberId, BookingInsertDTO dto);
 
-    /** Ακύρωση κράτησης (έως 2 ώρες πριν από το μάθημα). */
-    BookingReadOnlyDTO cancelBooking(Long id);
+    /**
+     * Ακύρωση κράτησης (έως 2 ώρες πριν από το μάθημα).
+     *
+     * @param currentUserId ο συνδεδεμένος χρήστης: μπορεί να ακυρώσει μόνο δικές του κρατήσεις
+     */
+    BookingReadOnlyDTO cancelBooking(Long id, Long currentUserId);
 
     /** Ο trainer σημειώνει ότι το μέλος παρακολούθησε το μάθημα. */
     BookingReadOnlyDTO markAttended(Long id);

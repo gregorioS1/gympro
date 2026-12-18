@@ -4,6 +4,7 @@ import gr.aueb.cf.gympro.core.enums.BookingStatus;
 import gr.aueb.cf.gympro.core.enums.Role;
 import gr.aueb.cf.gympro.core.exceptions.AppBusinessRuleException;
 import gr.aueb.cf.gympro.core.exceptions.AppObjectAlreadyExistsException;
+import gr.aueb.cf.gympro.core.exceptions.AppObjectNotAuthorizedException;
 import gr.aueb.cf.gympro.core.exceptions.AppObjectNotFoundException;
 import gr.aueb.cf.gympro.dto.BookingInsertDTO;
 import gr.aueb.cf.gympro.dto.BookingReadOnlyDTO;
@@ -43,11 +44,12 @@ public class BookingServiceImpl implements IBookingService {
 
     @Override
     @Transactional
-    public BookingReadOnlyDTO bookSession(BookingInsertDTO dto) {
+    public BookingReadOnlyDTO bookSession(Long memberId, BookingInsertDTO dto) {
         // 1. Το μέλος πρέπει να υπάρχει και να έχει ρόλο MEMBER
-        User member = userRepository.findById(dto.memberId())
+        //    (το memberId έρχεται από το token, όχι από τον client)
+        User member = userRepository.findById(memberId)
                 .orElseThrow(() -> new AppObjectNotFoundException("User",
-                        "Δεν βρέθηκε χρήστης με id " + dto.memberId()));
+                        "Δεν βρέθηκε χρήστης με id " + memberId));
 
         if (member.getRole() != Role.MEMBER) {
             throw new AppBusinessRuleException("Booking", "Μόνο τα μέλη μπορούν να κάνουν κράτηση");
@@ -103,10 +105,16 @@ public class BookingServiceImpl implements IBookingService {
 
     @Override
     @Transactional
-    public BookingReadOnlyDTO cancelBooking(Long id) {
+    public BookingReadOnlyDTO cancelBooking(Long id, Long currentUserId) {
         Booking booking = findBookingOrThrow(id);
 
-        // Κανόνας 4: η λογική βρίσκεται μέσα στο entity: Booking.canBeCancelled() (DDD)
+        // 1. Ένα μέλος ακυρώνει μόνο τις ΔΙΚΕΣ του κρατήσεις
+        if (!booking.getMember().getId().equals(currentUserId)) {
+            throw new AppObjectNotAuthorizedException("Booking",
+                    "Μπορείτε να ακυρώσετε μόνο τις δικές σας κρατήσεις");
+        }
+
+        // 2. Κανόνας 4: η λογική βρίσκεται μέσα στο entity: Booking.canBeCancelled() (DDD)
         if (!booking.canBeCancelled(LocalDateTime.now())) {
             String reason = (booking.getStatus() != BookingStatus.BOOKED)
                     ? "Η κράτηση δεν είναι ενεργή"

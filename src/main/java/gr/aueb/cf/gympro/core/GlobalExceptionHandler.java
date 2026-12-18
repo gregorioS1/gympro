@@ -51,6 +51,12 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.CONFLICT, e.getCode(), e.getMessage());
     }
 
+    /** 403 Forbidden: συνδεδεμένος χρήστης χωρίς δικαίωμα σε αυτό το αντικείμενο. */
+    @ExceptionHandler(AppObjectNotAuthorizedException.class)
+    public ResponseEntity<ErrorResponseDTO> handleNotAuthorized(AppObjectNotAuthorizedException e) {
+        return buildResponse(HttpStatus.FORBIDDEN, e.getCode(), e.getMessage());
+    }
+
     /**
      * 400 Bad Request: τα δεδομένα δεν πέρασαν τους ελέγχους του @Valid.
      * Επιστρέφει ένα μήνυμα ανά πεδίο που απέτυχε.

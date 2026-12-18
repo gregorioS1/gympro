@@ -4,13 +4,10 @@ import jakarta.validation.constraints.NotNull;
 
 /**
  * Τα δεδομένα για νέα κράτηση θέσης σε μάθημα.
- * Όταν προστεθεί το Spring Security, το μέλος θα προκύπτει από τον συνδεδεμένο χρήστη
- * και δεν θα στέλνεται από τον client.
+ * Το μέλος ΔΕΝ στέλνεται από τον client: προκύπτει από τον συνδεδεμένο χρήστη (JWT),
+ * ώστε κανείς να μη μπορεί να κλείσει θέση για λογαριασμό άλλου.
  */
 public record BookingInsertDTO(
-
-        @NotNull(message = "Το μέλος είναι υποχρεωτικό")
-        Long memberId,
 
         @NotNull(message = "Το μάθημα είναι υποχρεωτικό")
         Long sessionId
